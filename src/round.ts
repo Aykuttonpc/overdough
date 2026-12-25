@@ -1,9 +1,9 @@
 export type Kind = 'dough' | 'gold' | 'gas';
 export type Lump = { id: number; slot: number; kind: Kind; age: number; life: number };
-export type Round = { t: number; long: number; wait: number; lumps: Lump[]; spills: number; points: number; streak: number; best: number; pokes: number; close: number; ids: number; first: boolean; over: null | 'held' | 'spilled' };
+export type Round = { t: number; long: number; wait: number; lumps: Lump[]; spills: number; points: number; streak: number; best: number; pokes: number; close: number; golds: number; ids: number; first: boolean; over: null | 'held' | 'spilled' };
 export const SLOTS = 9, SPILLS = 5, CLOSE = 0.25;
 /** The very first feeding is shorter and slower, so almost everyone wins it. */
-export const newRound = (first = false): Round => ({ t: 0, long: first ? 20 : 40, wait: 0.35, lumps: [], spills: 0, points: 0, streak: 0, best: 0, pokes: 0, close: 0, ids: 0, first, over: null });
+export const newRound = (first = false): Round => ({ t: 0, long: first ? 20 : 40, wait: 0.35, lumps: [], spills: 0, points: 0, streak: 0, best: 0, pokes: 0, close: 0, golds: 0, ids: 0, first, over: null });
 
 const mix = (a: number, b: number, k: number) => a + (b - a) * Math.min(1, Math.max(0, k));
 export const heat = (r: Round) => (r.first ? r.t / 90 : r.t / r.long);
@@ -55,6 +55,7 @@ export function poke(r: Round, slot: number): Poke | null {
   const close = l.kind === 'dough' && l.life - l.age <= CLOSE, points = (l.kind === 'gold' ? 50 : close ? 30 : 10) * times(r.streak);
   r.streak++; r.best = Math.max(r.best, r.streak); r.points += points; r.pokes++;
   if (close) r.close++;
+  if (l.kind === 'gold') r.golds++;
   return { lump: l, points, close, gas: false, end: false };
 }
 export const score = (r: Round) => Math.round(r.points * (r.over === 'held' ? 1.5 : 1));

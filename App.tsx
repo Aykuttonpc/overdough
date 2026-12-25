@@ -3,7 +3,11 @@ import { StatusBar } from 'expo-status-bar';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Animated, AppState, BackHandler, Easing, Platform, Pressable, StyleSheet, useWindowDimensions, View, type GestureResponderEvent } from 'react-native';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Badges, Dots, Near } from './src/Badges';
+import { BADGES, giftOf, nag, noted, prizeOf, WANTS } from './src/badges';
 import { newBlob } from './src/blob';
+import { CARD, claim, gotOn, onCard, stamped, stepOf, waiting, wantOf, type Badge } from './src/climb';
+import { dayOf } from './src/days';
 import { buzz, NATIVE } from './src/feel';
 import { GOODS, grant } from './src/goods';
 import { canGrow, collect, costOf, EATS, fed, grow, HOURS, isDone, isFull, newJar, newLook, newSave, placeIn, PLACES, plan, prod, readSave, risen, short, topOf, weight, type Save } from './src/grow';
@@ -16,9 +20,9 @@ import { StageView } from './src/stage';
 import { AQUA, Bits, Btn, Dot, Fat, Float, Icon, INK, Pill, PINK, Pop, Rise, T, WHITE, YELL } from './src/ui';
 import { useTill } from './src/useTill';
 
-type Phase = 'load' | 'home' | 'feed' | 'end' | 'looks' | 'eaten' | 'shop';
+type Phase = 'load' | 'home' | 'feed' | 'end' | 'looks' | 'eaten' | 'badges' | 'shop';
 type Word = { id: number; text: string; x: number; y: number; size: number; color: string };
-type End = { held: boolean; points: number; flour: number; best: boolean; streak: number };
+type End = { held: boolean; points: number; flour: number; best: boolean; streak: number; gift: number };
 type News = { title: string; line: string; big: boolean };
 const FONTS: Record<string, number> = Platform.OS === 'web' ? { LilitaOne_400Regular: require('@expo-google-fonts/lilita-one/400Regular/LilitaOne_400Regular.ttf') } : {};
 
@@ -43,8 +47,9 @@ function Game() {
 
   // Where the dough sits and how big it is; it grows through a place, then the next place is seen from further away.
   const top = edge.top, foot = edge.bottom + 246, place = placeIn(save), inside = save.level - place * 6;
-  const cx = width / 2, feeding = phase === 'feed' || phase === 'end', homeY = top + 128 + (height - foot - top - 128) * 0.5, feedY = top + 96 + (height - edge.bottom - top - 96) * 0.47;
-  const room = Math.min(width * 0.36, (height - foot - top - 128) * 0.46), size = phase === 'end' ? Math.min(width * 0.34, height * 0.17) : feeding ? Math.min(width * 0.4, height * 0.27) : room * (0.62 + 0.38 * Math.min(1, inside / 6));
+  const head = save.feeds ? 178 : 128;
+  const cx = width / 2, feeding = phase === 'feed' || phase === 'end', homeY = top + head + (height - foot - top - head) * 0.5, feedY = top + 96 + (height - edge.bottom - top - 96) * 0.47;
+  const room = Math.min(width * 0.36, (height - foot - top - head) * 0.46), size = phase === 'end' ? Math.min(width * 0.34, height * 0.14) : feeding ? Math.min(width * 0.4, height * 0.27) : room * (0.62 + 0.38 * Math.min(1, inside / 6));
   const cy = phase === 'end' ? top + 92 + size : feeding ? feedY : homeY;
   if (ready) { blob.size(width, height, cx, cy); blob.dress(save.skin, save.face); if (!eating.current) { blob.build(place); blob.grow(size, phase === 'load'); } blob.feeding(phase === 'feed'); blob.offer(isDone(save) || feeding || eating.current ? -1 : save.level, width - 56, homeY + room * 0.72, 84); }
 
@@ -61,10 +66,10 @@ function Game() {
   function feed() { round.current = newRound(now.current.feeds === 0); freeze.current = 0; setEnd(null); setWords([]); go('feed'); }
   const enter = () => { if (eating.current) return; play('start'); cut(feed); };
   const over = (r: Round, held: boolean) => {
-    const points = score(r), f = fed(now.current, points);
-    keep(f.save); play(held ? 'held' : 'lost'); buzz(held ? 'good' : 'bad');
+    const points = score(r), f = fed(now.current, points), n = noted(f.save, r, dayOf(new Date()));
+    keep(n.save); play(held ? 'held' : 'lost'); buzz(held ? 'good' : 'bad');
     if (held) blob.cheer(30);
-    setEnd({ held, points, flour: f.flour, best: f.best, streak: r.best }); go('end');
+    setEnd({ held, points, flour: f.flour, best: f.best, streak: r.best, gift: n.gift }); if (n.gift) setTimeout(() => play('gold'), 500); go('end');
   };
   const frame = (dt: number) => {
     const r = round.current;
@@ -115,15 +120,16 @@ function Game() {
     else { finish(); if (look) setTimeout(() => { play('gold'); setNews({ big: false, title: `New look: ${look.name}`, line: 'Try it in Looks' }); }, 500); }
   };
   const pick = () => { const s = now.current, n = risen(s, Date.now()); if (n < 1) { play('wrong', 0.5); return; } keep(collect(s, Date.now())); play('coins'); buzz('good'); say(`+${short(n)}`, 76, homeY + room * 0.5, 34, YELL); };
+  const take = (b: Badge<Save>) => { const was = now.current, s = claim(was, b); if (s === was) { play('wrong', 0.4); return; } keep({ ...s, flour: s.flour + prizeOf(was, stepOf(was, b).tier) }); play('gold'); buzz('good'); };
   const jar = () => { play('place'); buzz('good'); cut(() => { keep(newJar(now.current, Date.now())); setNews({ big: true, title: `Jar ${now.current.jars + 1}`, line: '10% more flour, for good' }); }); };
 
   useEffect(() => {
     if (!ready) return;
-    const tell = () => { setNudges(plan(now.current, new Date())).catch(() => {}); };
+    const tell = () => { setNudges(plan(now.current, new Date(), (i, at) => nag(now.current, i, at))).catch(() => {}); };
     tell();
     const sub = AppState.addEventListener('change', (s) => { if (s !== 'active') tell(); });
     return () => sub.remove();
-  }, [ready, save.nudge, save.since]);
+  }, [ready, save.nudge, save.since, save.feeds]);
   useEffect(() => { if (phase !== 'home') return; const id = setInterval(redraw, 1000); return () => clearInterval(id); }, [phase]);
   useEffect(() => { if (!news || news.big) return; const id = setTimeout(() => setNews(null), 2000); return () => clearTimeout(id); }, [news]);
   useEffect(() => {
@@ -134,6 +140,7 @@ function Game() {
   if (!ready || (!font && Platform.OS === 'web')) return <View style={{ flex: 1, backgroundColor: '#7A4EAB' }} />;
 
   const box = { top, bottom: edge.bottom }, r = round.current, up = risen(save, Date.now()), full = isFull(save, Date.now()), can = canGrow(save), done = isDone(save), cost = done ? 0 : costOf(save.level);
+  const day = dayOf(new Date()), want = wantOf(WANTS, day), won7 = stamped(save.today, day), ripe = waiting(save, BADGES);
   const flour = <Pill color={WHITE}><Icon is="flour" size={24} /><T size={20}>{short(save.flour)}</T></Pill>, wear = (part: Partial<Save>) => { play('boing'); buzz('light'); keep({ ...now.current, ...part }); };
   return (
     <View style={{ flex: 1, backgroundColor: INK, alignItems: 'center' }}>
@@ -145,6 +152,11 @@ function Game() {
             <View pointerEvents="box-none">
               <View pointerEvents="box-none" style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}><Dot is={sound ? 'sound' : 'mute'} label="Sound" onPress={flipSound} /><Pill color={AQUA}><T size={18}>{save.jars ? `Jar ${save.jars + 1}: ${PLACES[place].name}` : PLACES[place].name}</T></Pill>{flour}</View>
               <View pointerEvents="none" style={{ alignItems: 'center', marginTop: 4 }}><Fat size={38}>OVERDOUGH</Fat><Fat size={19}>{weight(save.level)}</Fat></View>
+              {save.feeds > 0 && <View pointerEvents="none" accessible accessibilityLabel={won7 ? 'Craving done for today' : `${want.text}, ${gotOn(save.today, day)} of ${want.need}`} style={{ height: 46, marginTop: 4, borderRadius: 18, borderWidth: 4, borderColor: INK, backgroundColor: WHITE, overflow: 'hidden', flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 10, gap: 8 }}>
+                <View style={{ position: 'absolute', left: 0, top: 0, bottom: 0, width: `${won7 ? 100 : (gotOn(save.today, day) / want.need) * 100}%`, backgroundColor: won7 ? AQUA : '#FFD3E6' }} />
+                <View style={{ flex: 1 }}><T size={16} style={{ textAlign: 'left' }}>{won7 ? 'Craving done. A new one tomorrow.' : want.text}</T><T size={12} style={{ textAlign: 'left' }}>{won7 ? `${onCard(save.today)} of ${CARD} stamps` : `${gotOn(save.today, day)}/${want.need}, prize +${short(giftOf(save, save.today.stamps + 1))} flour`}</T></View>
+                <Dots n={onCard(save.today)} full={won7} />
+              </View>}
             </View>
             <View pointerEvents="box-none" style={{ gap: 14 }}>
               <View pointerEvents="box-none" style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-end' }}>
@@ -157,7 +169,7 @@ function Game() {
               {done ? <Rise><Btn label="Start a new jar" h={62} color={AQUA} onPress={jar}><T size={24}>NEW JAR, +10% FLOUR</T></Btn></Rise>
                 : <Rise by={can ? 0.035 : 0} ms={360}><Btn label={`Eat the ${EATS[save.level]} for ${cost} flour`} h={62} color={can ? AQUA : '#CDBDF0'} onPress={() => (can ? eat() : (play('wrong', 0.6), buzz('light')))}><T size={24} style={{ flexShrink: 1 }}>{`EAT ${EATS[save.level].toUpperCase()}`}</T><Icon is="flour" size={26} /><T size={24} color={can ? INK : '#6A4AA8'}>{short(cost)}</T></Btn></Rise>}
               <Rise by={can ? 0 : 0.03} ms={420}><Btn label="Feed it" h={70} color={PINK} onPress={enter}><T size={36} color={WHITE}>FEED IT</T></Btn></Rise>
-              <View style={{ flexDirection: 'row', gap: 10 }}>{(['looks', 'eaten', 'shop'] as const).map((x) => <Btn key={x} label={x[0].toUpperCase() + x.slice(1)} h={50} color={done && !save.packs.includes('moon') && x === 'shop' ? YELL : WHITE} style={{ flex: 1 }} onPress={() => open(x)}><Icon is={x} size={26} /><T size={17}>{x[0].toUpperCase() + x.slice(1)}</T></Btn>)}</View>
+              <View style={{ flexDirection: 'row', gap: 10 }}>{(['looks', 'eaten', 'badges', 'shop'] as const).map((x) => <Btn key={x} label={x[0].toUpperCase() + x.slice(1)} h={54} color={done && !save.packs.includes('moon') && x === 'shop' ? YELL : WHITE} style={{ flex: 1 }} onPress={() => open(x)}><View style={{ alignItems: 'center' }}><Icon is={x} size={26} /><T size={13}>{x[0].toUpperCase() + x.slice(1)}</T></View>{x === 'badges' && ripe > 0 && <View style={{ position: 'absolute', right: -2, top: -10, minWidth: 24, height: 24, borderRadius: 12, borderWidth: 3, borderColor: INK, backgroundColor: PINK, alignItems: 'center', justifyContent: 'center' }}><T size={13} color={WHITE}>{`${ripe}`}</T></View>}</Btn>)}</View>
             </View>
           </View>
         )}
@@ -183,6 +195,8 @@ function Game() {
               <T size={18}>{end.best ? `New record: ${end.points}` : save.best > end.points && save.best - end.points < save.best * 0.15 ? `${save.best - end.points} short of your record` : `${end.points} points, best row ${end.streak}`}</T>
               <View style={{ flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 6 }}><Icon is="flour" size={40} /><T size={40} color={PINK}>{`+${short(end.flour)}`}</T></View>
               {!done && <View style={{ height: 30, borderRadius: 15, borderWidth: 4, borderColor: INK, backgroundColor: '#E3D4FF', overflow: 'hidden', justifyContent: 'center' }}><View style={{ position: 'absolute', left: 0, top: 0, bottom: 0, width: `${Math.min(100, (save.flour / cost) * 100)}%`, backgroundColor: can ? AQUA : YELL }} /><T size={15}>{can ? `${EATS[save.level]} is ready to eat` : `${short(cost - save.flour)} to ${EATS[save.level]}`}</T></View>}
+              {end.gift > 0 ? <T size={16} color="#0B6B45">{`${onCard(save.today) === CARD ? 'Card full!' : 'Craving done!'} +${short(end.gift)} flour, stamp ${onCard(save.today)}/${CARD}`}</T> : !won7 && <T size={15}>{`Today: ${gotOn(save.today, day)}/${want.need} ${want.short}`}</T>}
+              <Near save={save} onPress={() => open('badges')} />
             </View></Pop>
             <View style={{ flexDirection: 'row', gap: 12, width: '100%' }}>
               <Btn label="Home" h={66} color={can || done ? PINK : WHITE} style={{ flex: can ? 1.5 : 1 }} onPress={close}><T size={26} color={can || done ? WHITE : INK}>{can ? 'GROW IT' : 'HOME'}</T></Btn>
@@ -191,11 +205,13 @@ function Game() {
           </View>
         )}
         {phase === 'looks' && <Page title="LOOKS" color={COLORS.looks} {...box} onClose={close}><Looks save={save} width={width} onFace={(face) => wear({ face })} onSkin={(skin) => wear({ skin })} onShop={() => open('shop')} /></Page>}
+        {phase === 'badges' && <Page title="BADGES" color={COLORS.badges} right={flour} {...box} onClose={close}><Badges save={save} onTake={take} /></Page>}
         {phase === 'eaten' && <Page title={`EATEN ${save.seen}/${topOf(save)}`} color={COLORS.eaten} {...box} onClose={close}><Eaten save={save} width={width} onShop={() => open('shop')} /></Page>}
         {phase === 'shop' && <Page title="SHOP" color={COLORS.shop} {...box} onClose={close}><Shop save={save} till={till} /></Page>}
         {news && phase === 'home' && (news.big
           ? <Pressable accessibilityRole="button" accessibilityLabel="Continue" onPress={() => setNews(null)} style={[StyleSheet.absoluteFill, s.veil]}><Bits /><Pop tilt={-2} style={{ width: '88%' }}><View style={s.card}><T size={30} lines={2}>{news.title}</T><T size={20} color={PINK} style={{ marginTop: 8 }}>{news.line}</T>{done && !save.packs.includes('moon') && <T size={16} lines={2} style={{ marginTop: 8 }}>Start a new jar, or go to the moon in the shop</T>}</View></Pop></Pressable>
-          : <View pointerEvents="none" style={{ position: 'absolute', left: 20, right: 20, top: top + 128, alignItems: 'center' }}><Pop tilt={-2}><View style={[s.card, { paddingVertical: 10 }]}><T size={22}>{news.title}</T><T size={15} color={PINK}>{news.line}</T></View></Pop></View>)}
+          : <View pointerEvents="none" style={{ position: 'absolute', left: 20, right: 20, top: top + head, alignItems: 'center' }}><Pop tilt={-2}><View style={[s.card, { paddingVertical: 10 }]}><T size={22}>{news.title}</T><T size={15} color={PINK}>{news.line}</T></View></Pop></View>)}
+        {phase === 'end' && !!end?.gift && <Bits />}
         {!!won && <Pressable accessibilityRole="button" accessibilityLabel="Continue" onPress={() => setWon('')} style={[StyleSheet.absoluteFill, s.veil]}><Bits /><Pop tilt={-3} style={{ width: '88%' }}><View style={s.card}><T size={32}>{won}</T><T size={20} color={PINK}>is yours forever</T></View></Pop></Pressable>}
         <Animated.View pointerEvents="none" style={{ position: 'absolute', left: -width * 0.3, top: -height * 0.2, width: width * 1.6, height: height * 1.4, borderRadius: width * 0.5, backgroundColor: '#FFCB57', borderWidth: 14, borderColor: '#F29A2E', transform: [{ translateY: roll.interpolate({ inputRange: [0, 1, 2], outputRange: [-height * 1.5, 0, height * 1.5] }) }] }} />
       </View>

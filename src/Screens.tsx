@@ -75,5 +75,5 @@ export function Shop({ save, till }: { save: Save; till: Till }) {
     </View>
   );
 }
-export const COLORS = { looks: VIOLET, eaten: '#D92E78', shop: '#0B7FAF', aqua: AQUA };
+export const COLORS = { looks: VIOLET, eaten: '#D92E78', badges: '#FF6A2B', shop: '#0B7FAF', aqua: AQUA };
 const s = StyleSheet.create({ links: { height: 24, flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 22 } });

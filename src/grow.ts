@@ -1,8 +1,9 @@
+import { freshCounts } from './badges.ts';
 import { FACES, FLOURS, type Look } from './looks.ts';
 
 export type Pack = 'moods' | 'flours' | 'moon';
-export type Save = { v: 1; flour: number; level: number; jars: number; since: number; best: number; feeds: number; pokes: number; packs: Pack[]; face: string; skin: string; seen: number; nudge: 'new' | 'on' | 'off' };
-export const newSave = (): Save => ({ v: 1, flour: 0, level: 0, jars: 0, since: Date.now(), best: 0, feeds: 0, pokes: 0, packs: [], face: 'plain', skin: 'plain', seen: 0, nudge: 'new' });
+export type Save = { v: 1; flour: number; level: number; jars: number; since: number; best: number; feeds: number; pokes: number; packs: Pack[]; face: string; skin: string; seen: number; nudge: 'new' | 'on' | 'off' } & ReturnType<typeof freshCounts>;
+export const newSave = (): Save => ({ v: 1, flour: 0, level: 0, jars: 0, since: Date.now(), best: 0, feeds: 0, pokes: 0, packs: [], face: 'plain', skin: 'plain', seen: 0, nudge: 'new', ...freshCounts() });
 export function readSave(text: string | null): Save {
   try { const s = JSON.parse(text ?? ''); return s?.v === 1 ? { ...newSave(), ...s } : newSave(); } catch { return newSave(); }
 }
@@ -61,12 +62,12 @@ const TEXT = [
   ['Something ate the oven mitt', 'We are not naming names. Come and collect the flour.'],
 ];
 /** Told once when the dough is full, then after about one and three days, never at night. */
-export function plan(s: Save, now: Date): { at: Date; title: string; body: string }[] {
+export function plan(s: Save, now: Date, own?: (i: number, at: Date) => [string, string] | undefined): { at: Date; title: string; body: string }[] {
   if (s.nudge !== 'on') return [];
   return [s.since + HOURS * 36e5, now.getTime() + 30 * 36e5, now.getTime() + 78 * 36e5].flatMap((ms, i) => {
     const at = new Date(ms);
     if (at.getHours() >= 21) at.setDate(at.getDate() + 1);
     if (at.getHours() >= 21 || at.getHours() < 10) at.setHours(10, 0, 0, 0);
-    return at.getTime() <= now.getTime() + 36e5 ? [] : [{ at, title: TEXT[i][0], body: TEXT[i][1] }];
+    return at.getTime() <= now.getTime() + 36e5 ? [] : [{ at, title: (own?.(i, at) ?? TEXT[i])[0], body: (own?.(i, at) ?? TEXT[i])[1] }];
   });
 }
