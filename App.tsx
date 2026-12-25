@@ -19,8 +19,10 @@ import { newRound, poke, score, SPILLS, step, times, type Round } from './src/ro
 import { COLORS, Eaten, Looks, Page, Shop } from './src/Screens';
 import { play, playStep } from './src/sound';
 import { StageView } from './src/stage';
-import { AQUA, Bits, Btn, Dot, Fat, Float, Icon, INK, Pill, PINK, Pop, Rise, T, WHITE, YELL } from './src/ui';
+import { AQUA, Bits, Btn, Dot, Fat, Float, Icon, INK, Pill, PINK, Pop, Rise, T, WHITE, YELL, FONT } from './src/ui';
 import { useTill } from './src/useTill';
+import { brag, More, ShareMark } from './src/More';
+import { goodMoment } from './src/review';
 
 type Phase = 'load' | 'home' | 'feed' | 'end' | 'looks' | 'eaten' | 'badges' | 'shop';
 type Word = { id: number; text: string; x: number; y: number; size: number; color: string };
@@ -74,6 +76,7 @@ function Game() {
     keep(n.save); play(held ? 'held' : 'lost'); buzz(held ? 'good' : 'bad');
     if (held) blob.cheer(30);
     setEnd({ held, points, flour: f.flour, best: f.best, streak: r.best, gift: n.gift }); if (n.gift) setTimeout(() => play('gold'), 500); go('end');
+    if (held && f.best) goodMoment(() => at.current === 'end' && round.current === r);
   };
   const frame = (dt: number) => {
     const r = round.current;
@@ -155,7 +158,7 @@ function Game() {
         {phase === 'home' && (
           <View pointerEvents="box-none" style={[StyleSheet.absoluteFill, { paddingTop: top + 8, paddingBottom: edge.bottom + 14, paddingHorizontal: 14, justifyContent: 'space-between' }]}>
             <View pointerEvents="box-none">
-              <View pointerEvents="box-none" style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}><Dot is={sound ? 'sound' : 'mute'} label="Sound" onPress={flipSound} /><Pill color={AQUA}><T size={18}>{save.jars ? `Jar ${save.jars + 1}: ${PLACES[place].name}` : PLACES[place].name}</T></Pill>{flour}</View>
+              <View pointerEvents="box-none" style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}><View style={{ flexDirection: 'row', gap: 8 }}><Dot is={sound ? 'sound' : 'mute'} label="Sound" onPress={flipSound} /><More font={{ fontFamily: FONT }} look={{ width: 44, height: 44, borderRadius: 22, borderWidth: 4, borderColor: INK, backgroundColor: PINK }} onTap={() => play('tap')} /></View><Pill color={AQUA}><T size={18}>{save.jars ? `Jar ${save.jars + 1}: ${PLACES[place].name}` : PLACES[place].name}</T></Pill>{flour}</View>
               <View pointerEvents="none" style={{ alignItems: 'center', marginTop: 4 }}><Fat size={38}>OVERDOUGH</Fat><Fat size={19}>{weight(save.level)}</Fat></View>
               {save.feeds > 0 && <View pointerEvents="none" accessible accessibilityLabel={won7 ? 'Craving done for today' : `${want.text}, ${gotOn(save.today, day)} of ${want.need}`} style={{ height: 46, marginTop: 4, borderRadius: 18, borderWidth: 4, borderColor: INK, backgroundColor: WHITE, overflow: 'hidden', flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 10, gap: 8 }}>
                 <View style={{ position: 'absolute', left: 0, top: 0, bottom: 0, width: `${won7 ? 100 : (gotOn(save.today, day) / want.need) * 100}%`, backgroundColor: won7 ? AQUA : '#FFD3E6' }} />
@@ -204,8 +207,9 @@ function Game() {
               {deal ? <Offer good={deal} keep={!!lent} till={till} onTry={() => tryOut(deal.sku)} /> : <Near save={save} onPress={() => open('badges')} />}
             </View></Pop>
             <View style={{ flexDirection: 'row', gap: 12, width: '100%' }}>
-              <Btn label="Home" h={66} color={can || done ? PINK : WHITE} style={{ flex: can ? 1.5 : 1 }} onPress={close}><T size={26} color={can || done ? WHITE : INK}>{can ? 'GROW IT' : 'HOME'}</T></Btn>
-              <Btn label="Again" h={66} color={can || done ? WHITE : PINK} style={{ flex: can ? 1 : 1.5 }} onPress={enter}><T size={26} color={can || done ? INK : WHITE}>AGAIN</T></Btn>
+              <Btn label="Home" h={66} color={can || done ? PINK : WHITE} style={{ flex: can ? 1.3 : 1 }} onPress={close}><T size={can ? 22 : 24} color={can || done ? WHITE : INK}>{can ? 'GROW IT' : 'HOME'}</T></Btn>
+              <Btn label="Share" h={66} color={YELL} style={{ width: 60 }} onPress={() => { play('tap'); brag(`🍞 My dough scored ${short(end.points)} in Overdough and it is still growing. Beat that.`); }}><ShareMark /></Btn>
+              <Btn label="Again" h={66} color={can || done ? WHITE : PINK} style={{ flex: can ? 1 : 1.5 }} onPress={enter}><T size={can ? 22 : 26} color={can || done ? INK : WHITE}>AGAIN</T></Btn>
             </View>
           </View>
         )}
