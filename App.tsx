@@ -34,7 +34,7 @@ function Game() {
   const [phase, setPhase] = useState<Phase>('load'), at = useRef<Phase>('load'), from = useRef<Phase>('home');
   const [words, setWords] = useState<Word[]>([]), [end, setEnd] = useState<End | null>(null), [news, setNews] = useState<News | null>(null), [won, setWon] = useState(''), [, tick] = useState(0);
   const blob = useMemo(newBlob, []), round = useRef<Round | null>(null), eating = useRef(false), freeze = useRef(0), ids = useRef(0), roll = useRef(new Animated.Value(0)).current, busy = useRef(false);
-  const { save, now, keep, sure, ready, sound, flipSound } = useKeep<Save>(newSave, readSave, (s) => (s.feeds ? go('home') : feed()));
+  const { save, now, keep, sure, ready, sound, flipSound } = useKeep<Save>(newSave, readSave, () => go('home'));
   const till = useTill(ready, async (sku, asked) => {
     const next = grant(now.current, sku);
     if (next !== now.current) keep(next);
