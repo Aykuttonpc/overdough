@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { Linking, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
-import { GOODS, hasGood, SITE } from './goods';
+import { GOODS, hasGood, SACKS, sellsSacks, SITE } from './goods';
 import { hasLook, PLACES, type Save } from './grow';
 import { FACES, FLOURS, type Look } from './looks';
 import { SNACKS } from './snacks';
@@ -57,19 +57,28 @@ const PICS: Record<string, ReactNode> = {
   all_you_can_eat: <Dough face="rich" skin="rainbow" size={84} />, to_the_moon: <Art marks={SNACKS[44]} size={80} />, weird_flours: <Dough face="silly" skin="galaxy" size={84} />, dough_moods: <Dough face="spy" skin="berry" size={84} />,
 };
 export function Shop({ save, till }: { save: Save; till: Till }) {
+  const off = till.off(GOODS[0], GOODS.slice(1).filter((g) => !hasGood(save, g))), sacks = sellsSacks(save), more = till.off({ sku: SACKS[1].sku, usd: SACKS[1].usd }, [SACKS[0], SACKS[0], SACKS[0]]);
   useEffect(() => { till.look(); }, []);
   const links: [string, () => void][] = [[till.busy === 'restore' ? 'Restoring...' : 'Restore purchases', till.bringBack], ['Privacy', () => { Linking.openURL(`${SITE}privacy.html`).catch(() => {}); }], ['Support', () => { Linking.openURL(SITE).catch(() => {}); }]];
   return (
     <View style={{ flex: 1, justifyContent: 'space-evenly' }}>
       {GOODS.map((g, i) => (
-        <Pop key={g.sku} wait={i * 60}><View style={{ flexDirection: 'row', alignItems: 'center', height: 112, borderRadius: 26, borderWidth: 4, borderColor: INK, backgroundColor: [YELL, '#BBD0FF', '#A9F5C9', '#FFC3DD'][i], padding: 8, gap: 8 }}>
+        <Pop key={g.sku} wait={i * 60}><View style={{ flexDirection: 'row', alignItems: 'center', height: sacks ? 96 : 112, borderRadius: 26, borderWidth: 4, borderColor: INK, backgroundColor: [YELL, '#BBD0FF', '#A9F5C9', '#FFC3DD'][i], padding: 8, gap: 8 }}>
           <View style={{ width: 88, alignItems: 'center' }}>{PICS[g.sku]}</View>
           <View style={{ flex: 1 }}><T size={21}>{g.name}</T><T size={14} style={{ marginBottom: 4 }}>{g.line}</T>
             {hasGood(save, g) ? <T size={18} color="#0B6B45" style={{ marginTop: 8 }}>Yours forever</T> : <Btn label={till.busy === g.sku ? '...' : till.price(g.sku, g.usd)} color={PINK} text={WHITE} size={20} h={40} style={{ marginRight: 6 }} off={!!till.busy} onPress={() => till.pay(g.sku)} />}
           </View>
+          {i === 0 && off > 0 && !hasGood(save, g) && <View style={{ position: 'absolute', left: 0, top: -9, transform: [{ rotate: '-7deg' }], backgroundColor: PINK, borderRadius: 12, borderWidth: 3, borderColor: INK, paddingHorizontal: 8 }}><T size={14} color={WHITE}>{`SAVE ${off}%`}</T></View>}
         </View></Pop>
       ))}
-      <T size={15} color={WHITE}>One payment. No ads, no subscription.</T>
+      {sacks && <Pop wait={240} style={{ flexDirection: 'row', gap: 10 }}>{SACKS.map((g, i) => (
+        <View key={g.sku} style={{ flex: 1, height: 100, borderRadius: 26, borderWidth: 4, borderColor: INK, backgroundColor: AQUA, paddingHorizontal: 10, paddingVertical: 6, justifyContent: 'space-between' }}>
+          <View><T size={18}>{g.name}</T><T size={13}>{`Next ${g.bites} bites free`}</T></View>
+          <Btn label={till.busy === g.sku ? '...' : till.price(g.sku, g.usd)} color={PINK} text={WHITE} size={18} h={38} off={!!till.busy} onPress={() => till.pay(g.sku)} />
+          {i === 1 && more > 0 && <View style={{ position: 'absolute', right: -5, top: -18, transform: [{ rotate: '5deg' }], backgroundColor: PINK, borderRadius: 12, borderWidth: 3, borderColor: INK, paddingHorizontal: 8 }}><T size={14} color={WHITE}>{`SAVE ${more}%`}</T></View>}
+        </View>
+      ))}</Pop>}
+      <T size={15} color={WHITE}>{sacks ? 'No ads, no subscription. Free bites never run out.' : 'One payment. No ads, no subscription.'}</T>
       {till.note ? <Pressable accessibilityRole="button" onPress={till.hush} hitSlop={8} style={s.links}><T size={15} color={YELL}>{till.note}</T></Pressable>
         : <View style={s.links}>{links.map(([name, go]) => <Pressable key={name} accessibilityRole="link" accessibilityLabel={name} onPress={go} hitSlop={{ top: 8, bottom: 10, left: 6, right: 6 }}><T size={15} color={WHITE} style={{ textDecorationLine: 'underline' }}>{name}</T></Pressable>)}</View>}
     </View>

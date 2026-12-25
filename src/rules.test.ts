@@ -57,7 +57,13 @@ test('paid looks need their pack, free ones need snacks', () => {
   const s = newSave(), all = grant(s, 'all_you_can_eat');
   assert.equal([...FACES, ...FLOURS].filter((l) => hasLook(s, l)).length, 2);
   assert.ok([...FACES, ...FLOURS].filter((l) => l.pack).every((l) => hasLook(all, l)));
-  assert.ok(GOODS.every((g) => hasGood(all, g))); assert.equal(grant(all, 'to_the_moon'), all); assert.equal(grant(s, 'nope'), s); assert.equal(new Set(SKUS).size, 4);
+  assert.ok(GOODS.every((g) => hasGood(all, g))); assert.equal(grant(all, 'to_the_moon'), all); assert.equal(grant(s, 'nope'), s); assert.equal(new Set(SKUS).size, 6);
+});
+test('free bites are used after flour and stay through a new jar', () => {
+  const s = grant({ ...newSave(), flour: 0 }, 'dough_snack_sack', 'a');
+  assert.equal(s.bites, 2); assert.equal(grant(s, 'dough_snack_sack', 'a'), s); assert.equal(grant(s, 'dough_snack_truck', 'b').bites, 8);
+  assert.ok(canGrow(s)); const one = grow(s); assert.equal(one.bites, 1); assert.equal(one.flour, 0); assert.equal(one.level, s.level + 1);
+  const rich = grow({ ...s, flour: 1e9 }); assert.equal(rich.bites, 2); assert.ok(rich.flour < 1e9); assert.equal(newJar(s).bites, 2);
 });
 test('a broken save starts fresh', () => { assert.equal(readSave('{').level, 0); assert.equal(readSave(JSON.stringify({ v: 1, level: 4 })).level, 4); });
 test('reminders need a yes and stay out of the night', () => {
